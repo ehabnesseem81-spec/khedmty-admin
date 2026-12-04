@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, doc, getDoc, getDocs, setDoc, updateDoc, query, orderBy, limit, Timestamp, getCountFromServer, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, doc, getDoc, getDocs, setDoc, updateDoc, query, orderBy, limit, Timestamp, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig } from "./config.js";
 
 const MAIN = "main";
@@ -20,7 +20,6 @@ const S = {
   churches: [],
   users: {},     // cid -> [user]
   audit: {},     // cid -> [entry]
-  counts: {},    // cid -> {members, visits, sessions}
   seenAt: null,
   ownerEmail: null,
   loadError: "",
@@ -121,12 +120,6 @@ function loadDemo() {
     c3: [],
     c4: [{ actorName: "أ. كيرلس نبيل", action: "تعديل اسم خدمة", targetName: "ثانوي ← ثانوي بنين", at: iso(now - 20 * DAY) }],
   };
-  S.counts = {
-    c1: { members: 148, visits: 412, sessions: 36 },
-    c2: { members: 96, visits: 233, sessions: 22 },
-    c3: { members: 0, visits: 0, sessions: 0 },
-    c4: { members: 64, visits: 120, sessions: 14 },
-  };
   S.seenAt = new Date(now - 12 * 3600000);
   S.ownerEmail = "demo@owner";
   return Promise.resolve();
@@ -150,16 +143,6 @@ async function loadAudit(cid) {
     return s.docs.map((d) => d.data());
   } catch (e) { return []; }
 }
-async function loadCounts(cid) {
-  const out = {};
-  for (const coll of ["members", "visits", "sessions"]) {
-    try {
-      const c = await getCountFromServer(collection(db, "churches", cid, "store", "data", coll));
-      out[coll] = c.data().count;
-    } catch (e) { out[coll] = null; }
-  }
-  return out;
-}
 async function loadLive() {
   S.loadError = "";
   const snap = await getDocs(collection(db, "churches"));
@@ -176,8 +159,8 @@ async function loadLive() {
   } catch (e) { S.seenAt = null; }
   const extras = S.churches.filter((c) => c.id !== MAIN);
   await Promise.all(extras.map(async (c) => {
-    const [u, a, n] = await Promise.all([loadUsers(c.id), loadAudit(c.id), loadCounts(c.id)]);
-    S.users[c.id] = u; S.audit[c.id] = a; S.counts[c.id] = n;
+    const [u, a] = await Promise.all([loadUsers(c.id), loadAudit(c.id)]);
+    S.users[c.id] = u; S.audit[c.id] = a;
   }));
   S.audit[MAIN] = await loadAudit(MAIN);
 }
@@ -402,16 +385,10 @@ function viewStaff() {
 function viewActivity() {
   const extras = S.churches.filter((c) => c.id !== MAIN);
   return `
-  <div class="sec-head"><h2>النشاط</h2><span class="sub">أرقام فقط — بدون بيانات المخدومين</span></div>
-  <div class="kpis">
-    ${extras.map((c) => {
-      const n = S.counts[c.id] || {};
-      return `<div class="kpi">
-        <div class="v">${n.members == null ? "—" : n.members}</div>
-        <div class="l">مخدومين — ${esc(c.name || c.id)}</div>
-        <div class="meta" style="font-size:11px;margin-top:6px">افتقادات: ${n.visits == null ? "—" : n.visits} • اجتماعات: ${n.sessions == null ? "—" : n.sessions}</div>
-      </div>`;
-    }).join("")}
+  <div class="sec-head"><h2>النشاط</h2><span class="sub">بدون بيانات المخدومين</span></div>
+  <div class="card">
+    <h3>أعداد المخدومين والافتقادات</h3>
+    <div class="meta">الأرقام دي مش متاحة في اللوحة حالياً — بيانات المخدومين وعدداتهم متخزنة جوه قاعدة كل كنيسة ومش بتتعرض هنا حفاظاً على الخصوصية. اللوحة للإدارة بس: الكنائس، الاشتراكات، طلبات الدخول، وسجل العمليات.</div>
   </div>
   <div class="card">
     <h3>سجل الدخول</h3>
