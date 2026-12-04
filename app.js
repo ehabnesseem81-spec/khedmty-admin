@@ -537,14 +537,11 @@ async function boot() {
   showApp();
   renderShell();
   $("view").innerHTML = `<div class="card"><div class="empty">جاري التحميل…</div></div>`;
-  try {
-    if (DEMO) await loadDemo(); else await loadLive();
-  } catch (e) {
-    S.loadError = e.code || e.message || String(e);
-    $("view").innerHTML = `<div class="card"><div class="err">مقدرتش أقرا البيانات: ${esc(S.loadError)}<br>لو الرسالة permission-denied يبقى الحساب ده مش مسجل كمالك في <code>config/owner</code>، أو القواعد الجديدة لسه منتشرتش.</div></div>`;
-    return;
-  }
   if (!DEMO) {
+    try {
+      const o = await getDoc(doc(db, "config", "owner"));
+      S.ownerEmail = o.exists() ? String(o.data().email || "") : "";
+    } catch (e) { S.ownerEmail = null; }
     const email = (auth.currentUser?.email || "").toLowerCase();
     if (S.ownerEmail === "") {
       $("view").innerHTML = `<div class="card"><div class="note">الحساب ده داخل، بس لسه مش متسجل كمالك. محتاج في Firebase Console:
@@ -559,6 +556,13 @@ async function boot() {
       showLogin();
       return;
     }
+  }
+  try {
+    if (DEMO) await loadDemo(); else await loadLive();
+  } catch (e) {
+    S.loadError = e.code || e.message || String(e);
+    $("view").innerHTML = `<div class="card"><div class="err">مقدرتش أقرا البيانات: ${esc(S.loadError)}<br>لو الرسالة permission-denied يبقى الحساب ده مش مسجل كمالك في <code>config/owner</code>، أو القواعد الجديدة لسه منتشرتش.</div></div>`;
+    return;
   }
   renderShell();
   renderView();
